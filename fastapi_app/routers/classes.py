@@ -10,6 +10,10 @@ from ..schemas import (
     StudentResponse
 )
 
+import logging
+
+logger = logging.getLogger("school_api.classes")
+
 # Create router
 router = APIRouter(
     prefix="/classes",
@@ -36,6 +40,7 @@ def create_class(
     )
 
     if existing_class:
+        logger.info("School class %s already exists", existing_class.id)
         raise HTTPException(
             status_code=409,
             detail="This class alerady exists"
@@ -49,6 +54,8 @@ def create_class(
     db.add(new_class)
     db.commit()
     db.refresh(new_class)
+
+    logger.info("School class %s successffully created", new_class.id)
 
     return new_class
 
@@ -66,6 +73,7 @@ def get_classes(
 
     classes = db.scalars(statement).all()
 
+    logger.debug("%s School classes retrieved successfully", len(classes))
     return classes
 
 # 3/ GET ONE CLASS
@@ -81,11 +89,13 @@ def get_class(
     school_class = db.get(SchoolClass, class_id)
 
     if school_class is None:
+        logger.debug("School class %s not found ", class_id)
         raise HTTPException(
             status_code=404,
             detail="Class not found"
         )
-    
+
+    logger.debug("School class %s retrieved successfully", class_id)
     return school_class
 
 
@@ -103,6 +113,7 @@ def get_class_students(
     school_class = db.get(SchoolClass, class_id)
 
     if school_class is None:
+        logger.debug("School class %s not found during retrive students", class_id)
         raise HTTPException(
             status_code=404,
             detail="Class not found"
@@ -118,4 +129,7 @@ def get_class_students(
     #Zxecute query
     students = db.scalars(statement).all()
 
+    logger.debug("Retrieved %s students from class %s", 
+                len(students),
+                class_id)
     return students

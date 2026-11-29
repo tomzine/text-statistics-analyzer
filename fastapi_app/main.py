@@ -1,4 +1,11 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
+
+from sqlalchemy.exc import SQLAlchemyError
+
+import logging
+
+from .logging_config import configure_logging
 
 from .database import Base, engine
 from . import models
@@ -21,6 +28,25 @@ app = FastAPI(
 )
 
 
+# confidure logger
+configure_logging()
+logger = logging.getLogger("chool_api.main")
+
+# Create a centralized handler for sqlalchemyerror
+@app.exception_handler(SQLAlchemyError)
+async def database_exception_handler(request: Request, exc: SQLAlchemyError):
+
+    logger.error(
+        "Database operation failed | Method: %s | Path: %s",
+        request.method,
+        request.url.path,
+        exc_info=(type(exc), exc, exc.__traceback__)
+    )
+    
+    return JSONResponse(
+        status_code=500,
+        content={"detail": "Internal server error"}
+    )
 # Register routers
 app.include_router(students_router)
 app.include_router(classes_router)

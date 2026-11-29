@@ -10,7 +10,9 @@ from fastapi.security import OAuth2PasswordBearer
 from .database import get_db
 from .models import UserDB
 
+import logging
 
+logger = logging.getLogger("school_api.security")
 # 1. Create password hasher
 password_hash = PasswordHash.recommended()
 
@@ -59,6 +61,7 @@ def create_access_token(
     secret_key = os.getenv("SECRET_KEY")
 
     if not secret_key:
+        logger.error("SECRET_KEY enviroment variable is missing")
         raise RuntimeError(
             "SECRET_KEY enviroment variable is missing"
         )
@@ -99,6 +102,7 @@ def get_current_user(
 
     # check if there is a secret key
     if not secret_key:
+        logger.error("SECRET_KEY enviroment variable is missing")
         raise RuntimeError(
             "SECRET_KEY enviroment variable is missing"
         )
@@ -111,6 +115,7 @@ def get_current_user(
             algorithms=[ALGORITHM]
         )
     except jwt.InvalidTokenError:
+        logger.warning("Authentication failed: invalid JWT")
         raise credentials_exception
 
     # get the user id from payload
@@ -118,24 +123,29 @@ def get_current_user(
 
     # check for the user id not null
     if not user_id :
+        logger.warning("Authentication failed")
         raise credentials_exception
 
     # check if the user id is string
     if not isinstance(user_id, str):
+        logger.warning("Authentication failed")
         raise credentials_exception
 
     # Check that user_id contains only ASCII digits
     if not user_id.isascii() or not user_id.isdigit():
+        logger.warning("Authentication failed")
         raise credentials_exception
 
     # convert the user id to intger
     try:
         user_id = int(user_id)
     except ValueError:
+        logger.warning("Authentication failed")
         raise credentials_exception
 
     # check the user id is positive
     if user_id <= 0:
+        logger.warning("Authentication failed: invalid user ID")
         raise credentials_exception
 
     # retrive the user from database
@@ -143,10 +153,14 @@ def get_current_user(
 
     # check if the user not null
     if not user:
+        logger.warning("Authentication rejected: user %s not found",
+                       user_id)
         raise credentials_exception
 
     # check if the user is active
     if not user.is_active:
+        logger.warning("Authentication rejected: user %s is inactive",
+                       user_id)
         raise credentials_exception
 
     return user
@@ -160,6 +174,10 @@ def require_admin(
     role = current_user.role
 
     if role != "admin":
+        logger.warning(
+        "Admin access denied for user %s",
+        current_user.id
+        )
         raise HTTPException(
             status_code=403,
             detail="Administrator privileges required"

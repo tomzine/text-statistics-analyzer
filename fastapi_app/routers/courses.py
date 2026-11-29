@@ -12,6 +12,10 @@ from ..schemas import (
     MessageResponse
 )
 
+import logging
+
+logger = logging.getLogger("school_api.courses")
+
 
 router = APIRouter(
     prefix="/courses",
@@ -50,6 +54,8 @@ def create_course(
     db.commit()
     db.refresh(new_course)
 
+    logger.info("course %s created successfully", new_course.name)
+
     return new_course
 
 
@@ -68,6 +74,8 @@ def create_student_in_course(
     course = db.get(Course, course_id)
 
     if course is None:
+        logger.info("register students in course %s failed because of course not found",
+                    course_id)
         raise HTTPException(
             status_code=404,
             detail="Course not found"
@@ -99,6 +107,9 @@ def create_student_in_course(
     # 8. Refresh student
     db.refresh(new_student)
 
+    logger.info("student %s successfully registered in course %s",
+                new_student.id,
+                course.name)
     return new_student
 
 # 2. GET ALL COURSES
@@ -160,6 +171,11 @@ def enroll_student(
     student = db.get(StudentDB, student_id)
 
     if student is None:
+
+        logger.info("failed to enroll student %s in course %s because student not found",
+                    student_id,
+                    course.name)
+        
         raise HTTPException(
             status_code=404,
             detail="Student not found"
@@ -177,6 +193,10 @@ def enroll_student(
 
     # Save changes
     db.commit()
+
+    logger.info("student %s successfully enrolled in course %s",
+                student.id,
+                course.name)
 
     return {
         "message": "Student enrolled succesfully"
@@ -196,6 +216,9 @@ def remove_student(
     course = db.get(Course, course_id)
 
     if course is None:
+
+        logger.info("Failed to remove student from course %s : the course not found",
+                    course_id)
         raise HTTPException(
             status_code=404,
             detail="Course not found"
@@ -212,14 +235,17 @@ def remove_student(
     
     if course not in student.courses:
         raise HTTPException(
-            status_code="404",
-            detail="Enrollement not found"
+            status_code=404,
+            detail="Enrollment not found"
         )
 
     student.courses.remove(course)
 
     db.commit()
 
+    logger.info("student %s successfully removed from in course %s",
+                    student.id,
+                    course.name)
     return {
         "message": "Student removed from course succesuflly"
     }

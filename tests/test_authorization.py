@@ -4,7 +4,7 @@ from fastapi_app.main import app
 from fastapi_app.security import get_current_user, require_admin
 from fastapi_app.models import UserDB
 
-
+from unittest.mock import patch
 
 client = TestClient(app)
 
@@ -24,9 +24,12 @@ def  test_teacher_cannot_delete_student():
 
     app.dependency_overrides[get_current_user]= fake_teacher
     try:
-        response = client.delete("/students/1")
+        with patch("fastapi_app.security.logger.warning") as mock_warning:
+            response = client.delete("/students/1")
 
-        assert response.status_code == 403
+            assert response.status_code == 403
+            mock_warning.assert_called_once_with("Admin access denied for user %s",
+                                                 fake_teacher().id)
     finally:
         app.dependency_overrides.pop(get_current_user, None)
 
@@ -48,7 +51,7 @@ def test_teacher_sees_empty_test_database(client):
        response = client.get("/students/")
 
        assert response.status_code == 200
-       assert response.json() == [] 
+       assert response.json() == []
     finally:
        app.dependency_overrides.pop(get_current_user, None)
 
@@ -56,7 +59,7 @@ def test_teacher_sees_empty_test_database(client):
 # define fake admin
 def fake_admin():
     admin = UserDB()
-    
+
     admin.id = 2
     admin.email = "fakeadmin@gmail.com"
     admin.is_active = True
@@ -74,7 +77,7 @@ def test_admin_can_delete_student(client):
             json={
                 "name": "Test Student",
                 "age": 17,
-                "grade": "2Bac"   
+                "grade": "2Bac"
             }
         )
 
@@ -94,7 +97,7 @@ def test_admin_can_delete_student(client):
         # check that student succsafilly deleted
         assert get_response.status_code == 404
 
-    finally : 
+    finally :
         app.dependency_overrides.pop(get_current_user, None)
 
 def test_teacher_delete_does_not_remove_student(client):
@@ -108,7 +111,7 @@ def test_teacher_delete_does_not_remove_student(client):
             json={
                 "name": "Test Student",
                 "age": 17,
-                "grade": "2Bac"   
+                "grade": "2Bac"
             }
         )
 
@@ -133,4 +136,3 @@ def test_teacher_delete_does_not_remove_student(client):
     finally:
 
         app.dependency_overrides.pop(get_current_user, None)
-

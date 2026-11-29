@@ -6,10 +6,9 @@ from fastapi import (
 )
 from sqlalchemy import select, func
 from sqlalchemy.orm import Session, selectinload, joinedload
+from sqlalchemy.exc import SQLAlchemyError
 
 from typing import Literal
-
-from .courses import Course, CourseResponse
 
 from ..database import get_db
 from ..models import (
@@ -24,9 +23,16 @@ from ..schemas import (
     StudentResponse,
     StudentWithDetailsResponse,
     StudentPageResponse,
+    CourseResponse,
     MessageResponse
 )
 from ..security import get_current_user, require_admin
+
+import logging
+
+
+# set logger configuration
+logger = logging.getLogger("school_api.students")
 
 
 # Create router
@@ -65,6 +71,8 @@ def create_student(
     db.add(new_student)
     db.commit()
     db.refresh(new_student)
+
+    logger.info("student %s created successfully", new_student.id)
 
     return new_student
 
@@ -241,11 +249,15 @@ def get_student(
     student = db.get(StudentDB, student_id)
 
     if student is None:
+
+        logger.info("student %s not found", student_id)
+
         raise HTTPException(
             status_code=404,
             detail="Student not found"
         )
-    
+
+    logger.info("student %s retrieved successfully", student_id)
     return student
 
 
@@ -263,6 +275,8 @@ def update_student(
     student = db.get(StudentDB, student_id)
 
     if student is None:
+
+        logger.info("student %s not found during update", student_id)
         raise HTTPException(
             status_code=404,
             detail="Student not found"
@@ -274,6 +288,8 @@ def update_student(
 
     db.commit()
     db.refresh(student)
+
+    logger.info("student %s updated successfully", student_id)
 
     return student
 
@@ -292,6 +308,8 @@ def delete_student(
     student = db.get(StudentDB, student_id)
 
     if student is None:
+
+        logger.info("Student %s not found during delete", student_id)
         raise HTTPException(
             status_code=404,
             detail="Student not found"
@@ -299,6 +317,8 @@ def delete_student(
     
     db.delete(student)
     db.commit()
+
+    logger.info("student %s deleted successfully", student_id)
 
     return {
         "message": "Student deleted successfully"
@@ -320,6 +340,8 @@ def patch_student(
     student = db.get(StudentDB, student_id)
 
     if student is None:
+
+        logger.info("Student %s not found during partial update", student_id)
         raise HTTPException(
             status_code=404,
             detail="Student not found"
@@ -330,15 +352,22 @@ def patch_student(
 
     # Prevent empty updates
     if not update_data:
+
+        logger.info("Student %s partial update rejected: no fields provided", student_id)
+
         raise HTTPException(
             status_code=400,
-            detail="No fied provided for update"
+            detail="No field provided for update"
         )
     
     # Prevent null values
-    for field, valye in update_data.items():
+    for field, value in update_data.items():
 
         if value is None:
+            logger.info("Student %s partial update rejected: null value for %s",
+                        student_id,
+                        field)
+
             raise HTTPException(
                 status_code=422,
                 detail=f"{field} cannot be null"
@@ -350,6 +379,8 @@ def patch_student(
 
     db.commit()
     db.refresh(student)
+
+    logger.info("student %s partial updated successfully", student_id)
 
     return student
 
@@ -367,6 +398,7 @@ def get_student_courses(
     student = db.get(StudentDB, student_id)
 
     if student is None:
+        logger.info("Student %s not found during retrive course", student_id)
         raise HTTPException(
             status_code=404,
             detail="Student not found"
@@ -380,6 +412,10 @@ def get_student_courses(
     )
 
     courses = db.scalars(statement).all()
+
+    logger.info("Retrieved %s courses for student %s",
+                len(courses),
+                student_id)
 
     return courses
 

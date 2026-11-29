@@ -21,13 +21,16 @@ from ..security import (
     get_current_user
 )
 
+import logging
+
+logger = logging.getLogger("school_api.auth")
 
 router = APIRouter(
     prefix="/auth",
     tags=["Authentication"]
 )
 
-# The endpoint that return the aythenticated user's information
+# The endpoint that return the authenticated user's information
 @router.get(
         "/me",
         response_model=UserResponse
@@ -59,6 +62,7 @@ def register_user(
     existing_user = db.scalar(statement)
 
     if existing_user is not None:
+        logger.debug("the email already registered")
         raise HTTPException(
             status_code=409,
             detail="Email already registered"
@@ -91,7 +95,7 @@ def register_user(
             status_code=409,
             detail="Email already registered"
         )
-    
+    logger.info("User %s registred successfully", new_user.id)
     # 8. Return user
     return new_user
 
@@ -117,6 +121,8 @@ def login_user(
 
     # Check if the user exsict
     if user is None:
+
+        logger.warning("Login failed: invalid credentials")
         raise HTTPException(
             status_code=401,
             detail="Incorrect email or password",
@@ -125,6 +131,9 @@ def login_user(
 
     # Verify password
     if not verify_password(form_data.password, user.hashed_password):
+
+        logger.warning("Login failed: invalid credentials")
+
         raise HTTPException(
             status_code=401,
             detail="Incorrect email or password",
@@ -133,6 +142,8 @@ def login_user(
 
     # Verify if the account is active
     if not user.is_active:
+
+        logger.warning("Login denied for inactive user %s", user.id)
         raise HTTPException(
             status_code=403,
             detail="Forbidden",
@@ -145,7 +156,7 @@ def login_user(
     }
 
     access_token = create_access_token(payload)
-
+    logger.info("User %s logged in successfuly", user.id)
     return {
         "access_token": access_token,
         "token_type": "bearer"
